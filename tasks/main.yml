@@ -1,0 +1,96 @@
+---
+- name: Ensure tunnel token is defined
+  ansible.builtin.assert:
+    fail_msg: cloudflared_tunnel_token is required
+    quiet: true
+    that: cloudflared_tunnel_token | default('', true) | length > 0
+  no_log: true
+
+# Left by Cloudflare's own install commands: the .list conflicts with the deb822
+# source on Signed-By, and the timer would self-update the binary behind apt
+- name: Check for the cloudflared self-update timer
+  ansible.builtin.stat:
+    path: /etc/systemd/system/cloudflared-update.timer
+  register: cloudflared_update_timer
+
+- name: Stop and disable the cloudflared self-update timer
+  ansible.builtin.systemd_service:
+    enabled: false
+    name: cloudflared-update.timer
+    state: stopped
+  when: cloudflared_update_timer.stat.exists
+
+- name: Remove files left by a manual cloudflared install
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/apt/sources.list.d/cloudflared.list
+    - /etc/systemd/system/cloudflared-update.service
+    - /etc/systemd/system/cloudflared-update.timer
+
+- name: Install dependencies
+  ansible.builtin.apt:
+    name: "{{ cloudflared_dependencies }}"
+    state: present
+    update_cache: true
+
+- name: Configure cloudflared APT repository
+  ansible.builtin.deb822_repository:
+    components: main
+    name: cloudflared
+    signed_by: "{{ cloudflared_apt_signed_by }}"
+    suites: any
+    uris: "{{ cloudflared_apt_uris }}"
+
+- name: Ensure cloudflared package is installed
+  ansible.builtin.apt:
+    name: cloudflared
+    state: "{{ cloudflared_package_state }}"
+    update_cache: true
+  notify:
+    - Restart cloudflared
+
+- name: Ensure cloudflared user exists
+  ansible.builtin.user:
+    create_home: false
+    home: /nonexistent
+    name: cloudflared
+    shell: /usr/sbin/nologin
+    system: true
+
+- name: Ensure configuration directory exists
+  ansible.builtin.file:
+    group: root
+    mode: "0700"
+    owner: root
+    path: /etc/cloudflared
+    state: directory
+
+- name: Setup environment file
+  ansible.builtin.template:
+    dest: /etc/cloudflared/cloudflared.env
+    group: root
+    mode: "0600"
+    owner: root
+    src: cloudflared.env.j2
+  no_log: true
+  notify:
+    - Restart cloudflared
+
+- name: Setup systemd unit
+  ansible.builtin.template:
+    dest: /etc/systemd/system/cloudflared.service
+    group: root
+    mode: "0644"
+    owner: root
+    src: cloudflared.service.j2
+  notify:
+    - Restart cloudflared
+
+- name: Ensure cloudflared is started and starts at boot
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+    enabled: true
+    name: cloudflared
+    state: started

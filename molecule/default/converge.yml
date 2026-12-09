@@ -1,0 +1,14 @@
+---
+- name: Converge
+  hosts: all
+
+  vars:
+    # Well-formed fake token and an unreachable local edge: nothing contacts a real tunnel
+    cloudflared_tunnel_token: "{{ {'a': '0' * 32, 't': '00000000-0000-4000-8000-000000000000', 's': ('0' * 32) | b64encode} | to_json | b64encode }}"
+    cloudflared_environment:
+      TUNNEL_EDGE: 127.0.0.1:7844
+      TUNNEL_RETRIES: 1000
+    cloudflared_ipv4_only: true
+
+  roles:
+    - role: boutetnico.cloudflared

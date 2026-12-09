@@ -1,0 +1,23 @@
+---
+galaxy_info:
+  role_name: cloudflared
+  namespace: boutetnico
+  author: Nicolas Boutet
+  description: Install cloudflared and run a remotely-managed Cloudflare Tunnel.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+  galaxy_tags:
+    - cloudflare
+    - cloudflared
+    - tunnel
+    - vpn
+dependencies: []

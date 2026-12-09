@@ -1,0 +1,46 @@
+---
+- name: Prepare
+  hosts: all
+
+  # Mimic a host set up with Cloudflare's own install commands
+  tasks:
+    - name: Add the APT source from Cloudflare's instructions
+      ansible.builtin.copy:
+        content: |
+          deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main
+        dest: /etc/apt/sources.list.d/cloudflared.list
+        mode: "0644"
+
+    - name: Add the self-update units from cloudflared service install
+      ansible.builtin.copy:
+        content: "{{ item.content }}"
+        dest: /etc/systemd/system/{{ item.name }}
+        mode: "0644"
+      loop:
+        - name: cloudflared-update.service
+          content: |
+            [Unit]
+            Description=Update cloudflared
+
+            [Service]
+            Type=oneshot
+            ExecStart=/bin/true
+        - name: cloudflared-update.timer
+          content: |
+            [Unit]
+            Description=Update cloudflared
+
+            [Timer]
+            OnCalendar=daily
+
+            [Install]
+            WantedBy=timers.target
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Enable the self-update timer
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+        enabled: true
+        name: cloudflared-update.timer
+        state: started

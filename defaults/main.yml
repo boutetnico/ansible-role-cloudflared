@@ -1,0 +1,15 @@
+---
+cloudflared_dependencies:
+  - ca-certificates
+  - python3-debian
+
+cloudflared_apt_signed_by: https://pkg.cloudflare.com/cloudflare-main.gpg
+cloudflared_apt_uris: https://pkg.cloudflare.com/cloudflared
+
+cloudflared_package_state: present
+
+cloudflared_tunnel_token:
+
+cloudflared_environment: {}
+
+cloudflared_ipv4_only: false
